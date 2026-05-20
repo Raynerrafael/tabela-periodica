@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tabela Periódica Interativa</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, sans-serif; background: #f5f6fa; color: #111; padding: 1.2rem; }
+h1 { text-align: center; font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem; color: #1a1a2e; letter-spacing: 0.06em; text-transform: uppercase; }
+
+#legend {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin-bottom: 16px; justify-content: center;
+  background: #fff; border-radius: 10px;
+  padding: 10px 14px; max-width: 1100px; margin: 0 auto 14px;
+  box-shadow: 0 1px 6px rgba(0,0,0,0.07);
+}
+.leg {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 500; color: #222;
+  background: #f5f6fa; border-radius: 6px;
+  padding: 4px 10px; border: 1px solid #e0e0e0;
+}
+.leg-dot { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
+
+#grid { display: grid; grid-template-columns: repeat(18, 1fr); gap: 3px; max-width: 1100px; margin: 0 auto; }
+.el {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  transition: transform 0.13s, box-shadow 0.13s;
+  border: 1.5px solid transparent;
+  min-width: 0; position: relative;
+}
+.el:hover { transform: scale(1.2); z-index: 10; box-shadow: 0 4px 16px rgba(0,0,0,0.22); filter: brightness(1.08); }
+.el .num { font-size: 6px; opacity: 0.85; line-height: 1; font-weight: 600; }
+.el .sym { font-size: 12px; font-weight: 800; line-height: 1.1; }
+.el .name-el { font-size: 5px; opacity: 0.85; line-height: 1; overflow: hidden; max-width: 100%; text-align: center; font-weight: 500; }
+.gap-cell { aspect-ratio: 1; }
+
+#modal-bg {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.55);
+  z-index: 100; align-items: center; justify-content: center;
+}
+#modal-bg.open { display: flex; }
+#modal {
+  background: #fff; border-radius: 14px;
+  border: 1px solid #e8e8e8;
+  padding: 1.6rem; max-width: 340px; width: 90%;
+  position: relative; animation: pop 0.18s ease;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+}
+@keyframes pop { from { transform: scale(0.88); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+#modal-close {
+  position: absolute; top: 10px; right: 14px;
+  background: none; border: none; cursor: pointer;
+  font-size: 24px; color: #aaa; line-height: 1;
+}
+#modal-close:hover { color: #111; }
+#modal-symbol { font-size: 56px; font-weight: 800; line-height: 1; }
+#modal-number { font-size: 13px; color: #888; margin-bottom: 4px; }
+#modal-name { font-size: 22px; font-weight: 700; margin-bottom: 4px; color: #111; }
+#modal-cat { font-size: 12px; font-weight: 600; margin-bottom: 14px; border-radius: 5px; padding: 3px 12px; display: inline-block; }
+#modal-table { width: 100%; font-size: 13px; border-collapse: collapse; }
+#modal-table td { padding: 6px 4px; border-bottom: 1px solid #f0f0f0; color: #222; }
+#modal-table td:first-child { color: #777; width: 48%; }
+#modal-desc { font-size: 13px; color: #555; margin-top: 14px; line-height: 1.65; }
+
+footer { text-align: center; margin-top: 2rem; font-size: 19px; color: #999; letter-spacing: 0.05em; }
+</style>
+</head>
+<body>
+<h1>Tabela Periódica Interativa</h1>
+<div id="legend"></div>
+<div id="grid"></div>
+
+<div id="modal-bg">
+  <div id="modal">
+    <button id="modal-close">×</button>
+    <div id="modal-number"></div>
+    <div id="modal-symbol"></div>
+    <div id="modal-name"></div>
+    <span id="modal-cat"></span>
+    <table id="modal-table"></table>
+    <p id="modal-desc"></p>
+  </div>
+</div>
+
+<footer>por Rayner Rafael</footer>
+
+<script>
+const CAT_COLORS = {
+  "metal alcalino":         { bg: "#ff6b35", color: "#fff", border: "#d94f1e" },
+  "metal alcalino-terroso": { bg: "#f7c948", color: "#4a2d00", border: "#d4a016" },
+  "metal de transição":     { bg: "#4a90d9", color: "#fff", border: "#2e6db4" },
+  "metal pós-transição":    { bg: "#27ae60", color: "#fff", border: "#1a7a42" },
+  "metaloide":              { bg: "#9b59b6", color: "#fff", border: "#7d3c98" },
+  "não-metal":              { bg: "#1abc9c", color: "#fff", border: "#148f77" },
+  "halogênio":              { bg: "#e91e8c", color: "#fff", border: "#b5156c" },
+  "gás nobre":              { bg: "#95a5a6", color: "#fff", border: "#717d7e" },
+  "lantanídeo":             { bg: "#e67e22", color: "#fff", border: "#ba6010" },
+  "actinídeo":              { bg: "#8e44ad", color: "#fff", border: "#6c3483" },
+  "hidrogênio":             { bg: "#3498db", color: "#fff", border: "#1a6fa8" },
+};
+
+const elements = [
+  {n:1,s:"H",name:"Hidrogênio",cat:"hidrogênio",mass:"1.008",row:1,col:1,state:"gás",discovery:"1766",desc:"O elemento mais leve e abundante do universo. Compõe estrelas e é essencial para a água."},
+  {n:2,s:"He",name:"Hélio",cat:"gás nobre",mass:"4.003",row:1,col:18,state:"gás",discovery:"1868",desc:"Gás nobre inerte, segundo elemento mais leve. Usado em balões e como refrigerante criogênico."},
+  {n:3,s:"Li",name:"Lítio",cat:"metal alcalino",mass:"6.941",row:2,col:1,state:"sólido",discovery:"1817",desc:"Metal alcalino mais leve. Amplamente usado em baterias recarregáveis e tratamento bipolar."},
+  {n:4,s:"Be",name:"Berílio",cat:"metal alcalino-terroso",mass:"9.012",row:2,col:2,state:"sólido",discovery:"1798",desc:"Metal leve e rígido. Usado em equipamentos aeroespaciais e janelas de raios-X."},
+  {n:5,s:"B",name:"Boro",cat:"metaloide",mass:"10.81",row:2,col:13,state:"sólido",discovery:"1808",desc:"Metaloide essencial em compostos cerâmicos, vidros e bórax usado em limpeza."},
+  {n:6,s:"C",name:"Carbono",cat:"não-metal",mass:"12.01",row:2,col:14,state:"sólido",discovery:"pré-histórico",desc:"Base de toda a vida orgânica. Existe como diamante, grafite, grafeno e fulerenos."},
+  {n:7,s:"N",name:"Nitrogênio",cat:"não-metal",mass:"14.01",row:2,col:15,state:"gás",discovery:"1772",desc:"Compõe 78% da atmosfera. Essencial em proteínas, DNA e fertilizantes agrícolas."},
+  {n:8,s:"O",name:"Oxigênio",cat:"não-metal",mass:"16.00",row:2,col:16,state:"gás",discovery:"1774",desc:"Essencial para a respiração e combustão. Terceiro elemento mais abundante do universo."},
+  {n:9,s:"F",name:"Flúor",cat:"halogênio",mass:"19.00",row:2,col:17,state:"gás",discovery:"1886",desc:"Elemento mais eletronegativo. Usado em pasta de dente, teflon e refrigerantes."},
+  {n:10,s:"Ne",name:"Neônio",cat:"gás nobre",mass:"20.18",row:2,col:18,state:"gás",discovery:"1898",desc:"Gás nobre famoso pela luz avermelhada em letreiros neon. Usado em lasers e displays."},
+  {n:11,s:"Na",name:"Sódio",cat:"metal alcalino",mass:"22.99",row:3,col:1,state:"sólido",discovery:"1807",desc:"Metal macio e reativo. O cloreto de sódio (sal de cozinha) é vital para organismos vivos."},
+  {n:12,s:"Mg",name:"Magnésio",cat:"metal alcalino-terroso",mass:"24.31",row:3,col:2,state:"sólido",discovery:"1755",desc:"Metal leve e resistente. Presente na clorofila e amplamente usado em ligas metálicas."},
+  {n:13,s:"Al",name:"Alumínio",cat:"metal pós-transição",mass:"26.98",row:3,col:13,state:"sólido",discovery:"1825",desc:"Metal mais abundante da crosta terrestre. Leve, resistente à corrosão e 100% reciclável."},
+  {n:14,s:"Si",name:"Silício",cat:"metaloide",mass:"28.09",row:3,col:14,state:"sólido",discovery:"1824",desc:"Base da indústria eletrônica e de semicondutores. Segundo elemento mais abundante da crosta."},
+  {n:15,s:"P",name:"Fósforo",cat:"não-metal",mass:"30.97",row:3,col:15,state:"sólido",discovery:"1669",desc:"Essencial para DNA, RNA e energia celular (ATP). Usado em fertilizantes e fósforos."},
+  {n:16,s:"S",name:"Enxofre",cat:"não-metal",mass:"32.07",row:3,col:16,state:"sólido",discovery:"pré-histórico",desc:"Não-metal amarelo abundante. Usado na produção de ácido sulfúrico e vulcanização da borracha."},
+  {n:17,s:"Cl",name:"Cloro",cat:"halogênio",mass:"35.45",row:3,col:17,state:"gás",discovery:"1774",desc:"Halogênio usado em desinfetantes, piscinas e produção de PVC. Tóxico em grandes quantidades."},
+  {n:18,s:"Ar",name:"Argônio",cat:"gás nobre",mass:"39.95",row:3,col:18,state:"gás",discovery:"1894",desc:"Terceiro gás mais abundante da atmosfera. Usado para criar atmosferas inertes em soldagem."},
+  {n:19,s:"K",name:"Potássio",cat:"metal alcalino",mass:"39.10",row:4,col:1,state:"sólido",discovery:"1807",desc:"Metal alcalino vital para nervos e músculos. Abundante em bananas, batatas e frutas."},
+  {n:20,s:"Ca",name:"Cálcio",cat:"metal alcalino-terroso",mass:"40.08",row:4,col:2,state:"sólido",discovery:"1808",desc:"Mineral mais abundante no corpo humano. Essencial para ossos, dentes e coagulação sanguínea."},
+  {n:21,s:"Sc",name:"Escândio",cat:"metal de transição",mass:"44.96",row:4,col:3,state:"sólido",discovery:"1879",desc:"Metal raro usado em ligas de alumínio para aeronaves e bicicletas de alta performance."},
+  {n:22,s:"Ti",name:"Titânio",cat:"metal de transição",mass:"47.87",row:4,col:4,state:"sólido",discovery:"1791",desc:"Metal biocompatível e ultrarresistente. Usado em implantes cirúrgicos e aeronaves."},
+  {n:23,s:"V",name:"Vanádio",cat:"metal de transição",mass:"50.94",row:4,col:5,state:"sólido",discovery:"1801",desc:"Metal de transição usado para fortalecer aços. Composto de vanádio dá cor verde a esmeraldas."},
+  {n:24,s:"Cr",name:"Cromo",cat:"metal de transição",mass:"52.00",row:4,col:6,state:"sólido",discovery:"1798",desc:"Metal brilhante e resistente à corrosão. Fundamental no aço inoxidável e cromagem decorativa."},
+  {n:25,s:"Mn",name:"Manganês",cat:"metal de transição",mass:"54.94",row:4,col:7,state:"sólido",discovery:"1774",desc:"Elemento essencial na produção de aço. Vital como cofator de enzimas no metabolismo."},
+  {n:26,s:"Fe",name:"Ferro",cat:"metal de transição",mass:"55.85",row:4,col:8,state:"sólido",discovery:"pré-histórico",desc:"Metal mais usado pela humanidade. Essencial na hemoglobina que transporta oxigênio no sangue."},
+  {n:27,s:"Co",name:"Cobalto",cat:"metal de transição",mass:"58.93",row:4,col:9,state:"sólido",discovery:"1735",desc:"Metal azul usado em pigmentos, ligas e baterias de íons de lítio. Presente na vitamina B12."},
+  {n:28,s:"Ni",name:"Níquel",cat:"metal de transição",mass:"58.69",row:4,col:10,state:"sólido",discovery:"1751",desc:"Metal resistente à corrosão. Usado em moedas, aço inoxidável, baterias e como catalisador."},
+  {n:29,s:"Cu",name:"Cobre",cat:"metal de transição",mass:"63.55",row:4,col:11,state:"sólido",discovery:"pré-histórico",desc:"Excelente condutor elétrico. Um dos primeiros metais usados pela humanidade. Essencial na fiação elétrica."},
+  {n:30,s:"Zn",name:"Zinco",cat:"metal de transição",mass:"65.38",row:4,col:12,state:"sólido",discovery:"1746",desc:"Metal usado em galvanização para proteger o ferro da ferrugem. Essencial para o sistema imune."},
+  {n:31,s:"Ga",name:"Gálio",cat:"metal pós-transição",mass:"69.72",row:4,col:13,state:"sólido",discovery:"1875",desc:"Metal que derrete na palma da mão (29,76°C). Usado em semicondutores e LEDs."},
+  {n:32,s:"Ge",name:"Germânio",cat:"metaloide",mass:"72.63",row:4,col:14,state:"sólido",discovery:"1886",desc:"Metaloide semicondutor previsto por Mendeleev antes de sua descoberta. Usado em fibra óptica."},
+  {n:33,s:"As",name:"Arsênio",cat:"metaloide",mass:"74.92",row:4,col:15,state:"sólido",discovery:"1250",desc:"Metaloide tóxico historicamente usado como veneno. Hoje usado em semicondutores e pesticidas."},
+  {n:34,s:"Se",name:"Selênio",cat:"não-metal",mass:"78.97",row:4,col:16,state:"sólido",discovery:"1817",desc:"Elemento-traço essencial para o corpo. Usado em células solares, vidros e como suplemento."},
+  {n:35,s:"Br",name:"Bromo",cat:"halogênio",mass:"79.90",row:4,col:17,state:"líquido",discovery:"1826",desc:"Um dos poucos elementos líquidos à temperatura ambiente. Usado em retardantes de chama."},
+  {n:36,s:"Kr",name:"Criptônio",cat:"gás nobre",mass:"83.80",row:4,col:18,state:"gás",discovery:"1898",desc:"Gás nobre raro. Usado em lâmpadas de flash fotográfico e lasers de alta precisão."},
+  {n:37,s:"Rb",name:"Rubídio",cat:"metal alcalino",mass:"85.47",row:5,col:1,state:"sólido",discovery:"1861",desc:"Metal alcalino altamente reativo. Usado em relógios atômicos e pesquisas de física quântica."},
+  {n:38,s:"Sr",name:"Estrôncio",cat:"metal alcalino-terroso",mass:"87.62",row:5,col:2,state:"sólido",discovery:"1790",desc:"Metal que produz chamas vermelhas brilhantes. Usado em fogos de artifício e telas de TV antigas."},
+  {n:39,s:"Y",name:"Ítrio",cat:"metal de transição",mass:"88.91",row:5,col:3,state:"sólido",discovery:"1794",desc:"Metal raro usado em LEDs brancos, lasers médicos e supercondutores de alta temperatura."},
+  {n:40,s:"Zr",name:"Zircônio",cat:"metal de transição",mass:"91.22",row:5,col:4,state:"sólido",discovery:"1789",desc:"Metal extremamente resistente ao calor. Usado em reatores nucleares e cerâmicas dentárias."},
+  {n:41,s:"Nb",name:"Nióbio",cat:"metal de transição",mass:"92.91",row:5,col:5,state:"sólido",discovery:"1801",desc:"Brasil é o maior produtor mundial. Fundamental para o aço de alta resistência usado em pipelines."},
+  {n:42,s:"Mo",name:"Molibdênio",cat:"metal de transição",mass:"95.96",row:5,col:6,state:"sólido",discovery:"1778",desc:"Metal refratário com ponto de fusão altíssimo. Usado em ligas de aço e como catalisador industrial."},
+  {n:43,s:"Tc",name:"Tecnécio",cat:"metal de transição",mass:"(98)",row:5,col:7,state:"sólido",discovery:"1937",desc:"Primeiro elemento produzido artificialmente. Seu isótopo radioativo é muito usado em medicina nuclear."},
+  {n:44,s:"Ru",name:"Rutênio",cat:"metal de transição",mass:"101.1",row:5,col:8,state:"sólido",discovery:"1844",desc:"Metal do grupo da platina. Usado como catalisador, em células solares e revestimentos duros."},
+  {n:45,s:"Rh",name:"Ródio",cat:"metal de transição",mass:"102.9",row:5,col:9,state:"sólido",discovery:"1803",desc:"Um dos metais mais raros e caros. Essencial nos catalisadores dos carros para reduzir emissões."},
+  {n:46,s:"Pd",name:"Paládio",cat:"metal de transição",mass:"106.4",row:5,col:10,state:"sólido",discovery:"1803",desc:"Metal precioso do grupo da platina. Absorve hidrogênio e é vital em catalisadores automotivos."},
+  {n:47,s:"Ag",name:"Prata",cat:"metal de transição",mass:"107.9",row:5,col:11,state:"sólido",discovery:"pré-histórico",desc:"Melhor condutor elétrico e térmico. Usado em joias, eletrônica, antibacterianos e fotografia."},
+  {n:48,s:"Cd",name:"Cádmio",cat:"metal de transição",mass:"112.4",row:5,col:12,state:"sólido",discovery:"1817",desc:"Metal tóxico usado em baterias recarregáveis Ni-Cd e como estabilizante em plásticos PVC."},
+  {n:49,s:"In",name:"Índio",cat:"metal pós-transição",mass:"114.8",row:5,col:13,state:"sólido",discovery:"1863",desc:"Metal macio e brilhante. Usado em telas touchscreen como ITO (óxido de índio e estanho)."},
+  {n:50,s:"Sn",name:"Estanho",cat:"metal pós-transição",mass:"118.7",row:5,col:14,state:"sólido",discovery:"pré-histórico",desc:"Metal dúctil conhecido desde a Antiguidade. Usado em solda eletrônica e revestimento de latas."},
+  {n:51,s:"Sb",name:"Antimônio",cat:"metaloide",mass:"121.8",row:5,col:15,state:"sólido",discovery:"pré-histórico",desc:"Metaloide usado em ligas antifrição, semicondutores e retardantes de chama em plásticos."},
+  {n:52,s:"Te",name:"Telúrio",cat:"metaloide",mass:"127.6",row:5,col:16,state:"sólido",discovery:"1782",desc:"Metaloide raro usado em células solares de telureto de cádmio e ligas metálicas."},
+  {n:53,s:"I",name:"Iodo",cat:"halogênio",mass:"126.9",row:5,col:17,state:"sólido",discovery:"1811",desc:"Halogênio essencial para a tireoide. Usado como antisséptico, em contrastes de raio-X e fotografia."},
+  {n:54,s:"Xe",name:"Xenônio",cat:"gás nobre",mass:"131.3",row:5,col:18,state:"gás",discovery:"1898",desc:"Gás nobre denso. Usado em lâmpadas de alta intensidade, propulsores de satélites e anestesia."},
+  {n:55,s:"Cs",name:"Césio",cat:"metal alcalino",mass:"132.9",row:6,col:1,state:"sólido",discovery:"1860",desc:"Metal alcalino líquido perto de 28°C. Usado nos relógios atômicos mais precisos do mundo."},
+  {n:56,s:"Ba",name:"Bário",cat:"metal alcalino-terroso",mass:"137.3",row:6,col:2,state:"sólido",discovery:"1808",desc:"Metal denso usado em contrastes para radiografias gastrointestinais e fogos de artifício verdes."},
+  {n:57,s:"La",name:"Lantânio",cat:"lantanídeo",mass:"138.9",row:8,col:3,state:"sólido",discovery:"1839",desc:"Primeiro lantanídeo. Usado em ligas para baterias de NiMH e em lentes de câmeras de alta qualidade."},
+  {n:58,s:"Ce",name:"Cério",cat:"lantanídeo",mass:"140.1",row:8,col:4,state:"sólido",discovery:"1803",desc:"Lantanídeo mais abundante. Usado em catalisadores de carros, vidros autolimpantes e pedras de isqueiro."},
+  {n:59,s:"Pr",name:"Praseodímio",cat:"lantanídeo",mass:"140.9",row:8,col:5,state:"sólido",discovery:"1885",desc:"Lantanídeo usado em ímãs permanentes de alta potência, lasers e óculos de soldagem."},
+  {n:60,s:"Nd",name:"Neodímio",cat:"lantanídeo",mass:"144.2",row:8,col:6,state:"sólido",discovery:"1885",desc:"Essencial nos ímãs mais poderosos do mundo (Nd-Fe-B). Encontrado em motores elétricos e fones."},
+  {n:61,s:"Pm",name:"Promécio",cat:"lantanídeo",mass:"(145)",row:8,col:7,state:"sólido",discovery:"1945",desc:"Único lantanídeo sem isótopos estáveis. Altamente radioativo, produzido em reatores nucleares."},
+  {n:62,s:"Sm",name:"Samário",cat:"lantanídeo",mass:"150.4",row:8,col:8,state:"sólido",discovery:"1879",desc:"Usado em ímãs de samário-cobalto altamente resistentes ao calor e em tratamentos de câncer."},
+  {n:63,s:"Eu",name:"Európio",cat:"lantanídeo",mass:"152.0",row:8,col:9,state:"sólido",discovery:"1901",desc:"Lantanídeo que brilha em vermelho e azul. Essencial em telas coloridas e cédulas anti-falsificação."},
+  {n:64,s:"Gd",name:"Gadolínio",cat:"lantanídeo",mass:"157.3",row:8,col:10,state:"sólido",discovery:"1880",desc:"Usado como agente de contraste em ressonâncias magnéticas (MRI) e em reatores nucleares."},
+  {n:65,s:"Tb",name:"Térbio",cat:"lantanídeo",mass:"158.9",row:8,col:11,state:"sólido",discovery:"1843",desc:"Lantanídeo usado em telas de alta definição verdes, lasers de estado sólido e sensores."},
+  {n:66,s:"Dy",name:"Disprósio",cat:"lantanídeo",mass:"162.5",row:8,col:12,state:"sólido",discovery:"1886",desc:"Essencial em ímãs de veículos elétricos e turbinas eólicas por manter força em altas temperaturas."},
+  {n:67,s:"Ho",name:"Hólmio",cat:"lantanídeo",mass:"164.9",row:8,col:13,state:"sólido",discovery:"1878",desc:"Lantanídeo com propriedades magnéticas únicas. Usado em lasers médicos e microscopia."},
+  {n:68,s:"Er",name:"Érbio",cat:"lantanídeo",mass:"167.3",row:8,col:14,state:"sólido",discovery:"1843",desc:"Fundamental em amplificadores de fibra óptica (EDFA) que permitem a internet de longa distância."},
+  {n:69,s:"Tm",name:"Túlio",cat:"lantanídeo",mass:"168.9",row:8,col:15,state:"sólido",discovery:"1879",desc:"Lantanídeo raro usado em lasers médicos e cirúrgicos e em fontes portáteis de raios-X."},
+  {n:70,s:"Yb",name:"Itérbio",cat:"lantanídeo",mass:"173.0",row:8,col:16,state:"sólido",discovery:"1878",desc:"Usado em relógios atômicos de itérbio, lasers de alta potência e fibras dopadas."},
+  {n:71,s:"Lu",name:"Lutécio",cat:"lantanídeo",mass:"175.0",row:8,col:17,state:"sólido",discovery:"1906",desc:"Lantanídeo mais pesado. Usado em detectores de PET scan e catalisadores no refino de petróleo."},
+  {n:72,s:"Hf",name:"Háfnio",cat:"metal de transição",mass:"178.5",row:6,col:4,state:"sólido",discovery:"1923",desc:"Metal com alto ponto de fusão. Usado em barras de controle de reatores nucleares e microchips."},
+  {n:73,s:"Ta",name:"Tântalo",cat:"metal de transição",mass:"180.9",row:6,col:5,state:"sólido",discovery:"1802",desc:"Metal resistente à corrosão. Essencial em capacitores de celulares e implantes cirúrgicos."},
+  {n:74,s:"W",name:"Tungstênio",cat:"metal de transição",mass:"183.8",row:6,col:6,state:"sólido",discovery:"1783",desc:"Maior ponto de fusão de todos os metais (3422°C). Usado em filamentos de lâmpadas e brocas."},
+  {n:75,s:"Re",name:"Rênio",cat:"metal de transição",mass:"186.2",row:6,col:7,state:"sólido",discovery:"1925",desc:"Um dos metais mais raros. Usado em superligas para motores a jato e catalisadores de platina."},
+  {n:76,s:"Os",name:"Ósmio",cat:"metal de transição",mass:"190.2",row:6,col:8,state:"sólido",discovery:"1803",desc:"Metal mais denso de todos os elementos. Usado em penas de canetas tinteiras e instrumentos precisos."},
+  {n:77,s:"Ir",name:"Irídio",cat:"metal de transição",mass:"192.2",row:6,col:9,state:"sólido",discovery:"1803",desc:"Metal mais resistente à corrosão. Usado no protótipo do quilograma e em velas de ignição."},
+  {n:78,s:"Pt",name:"Platina",cat:"metal de transição",mass:"195.1",row:6,col:10,state:"sólido",discovery:"1735",desc:"Metal precioso inerte. Essencial em catalisadores de automóveis, joias e eletrodos médicos."},
+  {n:79,s:"Au",name:"Ouro",cat:"metal de transição",mass:"197.0",row:6,col:11,state:"sólido",discovery:"pré-histórico",desc:"Metal nobre símbolo de riqueza. Conduz eletricidade sem oxidar, essencial em conectores eletrônicos."},
+  {n:80,s:"Hg",name:"Mercúrio",cat:"metal de transição",mass:"200.6",row:6,col:12,state:"líquido",discovery:"pré-histórico",desc:"Único metal líquido à temperatura ambiente. Tóxico, mas muito usado em termômetros e amalgamas."},
+  {n:81,s:"Tl",name:"Tálio",cat:"metal pós-transição",mass:"204.4",row:6,col:13,state:"sólido",discovery:"1861",desc:"Metal tóxico infame como veneno. Hoje usado em equipamentos médicos de diagnóstico cardíaco."},
+  {n:82,s:"Pb",name:"Chumbo",cat:"metal pós-transição",mass:"207.2",row:6,col:14,state:"sólido",discovery:"pré-histórico",desc:"Metal denso e maleável. Usado em baterias de chumbo-ácido de automóveis e como proteção de radiação."},
+  {n:83,s:"Bi",name:"Bismuto",cat:"metal pós-transição",mass:"209.0",row:6,col:15,state:"sólido",discovery:"pré-histórico",desc:"Metal pesado não tóxico. Usado em medicamentos contra úlcera (Pepto-Bismol) e fusíveis de baixo ponto."},
+  {n:84,s:"Po",name:"Polônio",cat:"metaloide",mass:"(209)",row:6,col:16,state:"sólido",discovery:"1898",desc:"Elemento radioativo descoberto por Marie Curie. Usado em eliminadores de estática e como veneno."},
+  {n:85,s:"At",name:"Ástato",cat:"halogênio",mass:"(210)",row:6,col:17,state:"sólido",discovery:"1940",desc:"Halogênio mais raro da natureza. Pesquisado para tratamentos de câncer por sua radioatividade."},
+  {n:86,s:"Rn",name:"Radônio",cat:"gás nobre",mass:"(222)",row:6,col:18,state:"gás",discovery:"1900",desc:"Gás nobre radioativo. Emana naturalmente do solo e pode se acumular em edifícios causando risco de câncer."},
+  {n:87,s:"Fr",name:"Frâncio",cat:"metal alcalino",mass:"(223)",row:7,col:1,state:"sólido",discovery:"1939",desc:"Metal alcalino mais instável. Quase inexistente na natureza — decai em milissegundos."},
+  {n:88,s:"Ra",name:"Rádio",cat:"metal alcalino-terroso",mass:"(226)",row:7,col:2,state:"sólido",discovery:"1898",desc:"Elemento radioativo descoberto por Marie Curie. Historicamente usado em pinturas luminescentes."},
+  {n:89,s:"Ac",name:"Actínio",cat:"actinídeo",mass:"(227)",row:9,col:3,state:"sólido",discovery:"1899",desc:"Primeiro actinídeo. Altamente radioativo, pesquisado como combustível em reatores nucleares."},
+  {n:90,s:"Th",name:"Tório",cat:"actinídeo",mass:"232.0",row:9,col:4,state:"sólido",discovery:"1829",desc:"Actinídeo radioativo potencial combustível nuclear mais eficiente e seguro que o urânio."},
+  {n:91,s:"Pa",name:"Protactínio",cat:"actinídeo",mass:"231.0",row:9,col:5,state:"sólido",discovery:"1913",desc:"Actinídeo radioativo raro. Precursor do urânio-233 em reatores de tório."},
+  {n:92,s:"U",name:"Urânio",cat:"actinídeo",mass:"238.0",row:9,col:6,state:"sólido",discovery:"1789",desc:"Principal combustível nuclear. Naturalmente radioativo e denso, usado em reatores e armamentos."},
+  {n:93,s:"Np",name:"Netúnio",cat:"actinídeo",mass:"(237)",row:9,col:7,state:"sólido",discovery:"1940",desc:"Primeiro elemento transuraniano sintético. Produto intermediário do ciclo de combustível nuclear."},
+  {n:94,s:"Pu",name:"Plutônio",cat:"actinídeo",mass:"(244)",row:9,col:8,state:"sólido",discovery:"1940",desc:"Elemento radioativo usado em bombas nucleares e como combustível em reatores espaciais."},
+  {n:95,s:"Am",name:"Amerício",cat:"actinídeo",mass:"(243)",row:9,col:9,state:"sólido",discovery:"1944",desc:"Actinídeo sintético usado no detector de fumaça iônico presente em quase todos os lares."},
+  {n:96,s:"Cm",name:"Cúrio",cat:"actinídeo",mass:"(247)",row:9,col:10,state:"sólido",discovery:"1944",desc:"Homenagem a Marie e Pierre Curie. Usado em geradores de energia para sondas espaciais."},
+  {n:97,s:"Bk",name:"Berquélio",cat:"actinídeo",mass:"(247)",row:9,col:11,state:"sólido",discovery:"1949",desc:"Actinídeo sintético produzido apenas em aceleradores de partículas. Produção extremamente rara."},
+  {n:98,s:"Cf",name:"Califórnio",cat:"actinídeo",mass:"(251)",row:9,col:12,state:"sólido",discovery:"1950",desc:"Actinídeo sintético. Único elemento usado comercialmente como fonte de nêutrons para detecção."},
+  {n:99,s:"Es",name:"Einsteínio",cat:"actinídeo",mass:"(252)",row:9,col:13,state:"sólido",discovery:"1952",desc:"Descoberto nos destroços da primeira bomba H. Produzido em quantidades de nanogramas."},
+  {n:100,s:"Fm",name:"Férmio",cat:"actinídeo",mass:"(257)",row:9,col:14,state:"sólido",discovery:"1952",desc:"Actinídeo sintético nomeado em homenagem a Enrico Fermi. Produzido apenas em experimentos."},
+  {n:101,s:"Md",name:"Mendelévio",cat:"actinídeo",mass:"(258)",row:9,col:15,state:"sólido",discovery:"1955",desc:"Homenagem ao criador da tabela periódica, Dmitri Mendeleev. Extremamente instável."},
+  {n:102,s:"No",name:"Nobélio",cat:"actinídeo",mass:"(259)",row:9,col:16,state:"sólido",discovery:"1958",desc:"Actinídeo sintético nomeado em homenagem a Alfred Nobel. Meia-vida de apenas 58 minutos."},
+  {n:103,s:"Lr",name:"Laurêncio",cat:"actinídeo",mass:"(266)",row:9,col:17,state:"sólido",discovery:"1961",desc:"Último actinídeo. Sintetizado em aceleradores de partículas, meia-vida de 11 horas."},
+  {n:104,s:"Rf",name:"Rutherfórdio",cat:"metal de transição",mass:"(267)",row:7,col:4,state:"sólido",discovery:"1969",desc:"Primeiro elemento superpesado. Nomeado em homenagem a Ernest Rutherford. Altamente instável."},
+  {n:105,s:"Db",name:"Dúbnio",cat:"metal de transição",mass:"(268)",row:7,col:5,state:"sólido",discovery:"1970",desc:"Elemento superpesado produzido em aceleradores. Nomeado em homenagem à cidade de Dubna, Rússia."},
+  {n:106,s:"Sg",name:"Seabórgio",cat:"metal de transição",mass:"(271)",row:7,col:6,state:"sólido",discovery:"1974",desc:"Elemento sintético nomeado em homenagem a Glenn Seaborg, único elemento nomeado em vida do homenageado."},
+  {n:107,s:"Bh",name:"Bóhrio",cat:"metal de transição",mass:"(272)",row:7,col:7,state:"sólido",discovery:"1981",desc:"Elemento superpesado nomeado em homenagem a Niels Bohr. Meia-vida de segundos."},
+  {n:108,s:"Hs",name:"Hássio",cat:"metal de transição",mass:"(270)",row:7,col:8,state:"sólido",discovery:"1984",desc:"Elemento sintético nomeado em homenagem ao estado de Hesse, na Alemanha."},
+  {n:109,s:"Mt",name:"Meitnério",cat:"metal de transição",mass:"(276)",row:7,col:9,state:"sólido",discovery:"1982",desc:"Nomeado em homenagem a Lise Meitner, pioneira da física nuclear. Extremamente instável."},
+  {n:110,s:"Ds",name:"Darmstádtio",cat:"metal de transição",mass:"(281)",row:7,col:10,state:"sólido",discovery:"1994",desc:"Nomeado em homenagem à cidade de Darmstadt, Alemanha, onde foi criado no GSI."},
+  {n:111,s:"Rg",name:"Roentgênio",cat:"metal de transição",mass:"(282)",row:7,col:11,state:"sólido",discovery:"1994",desc:"Nomeado em homenagem a Wilhelm Röntgen, descobridor dos raios-X."},
+  {n:112,s:"Cn",name:"Copernício",cat:"metal de transição",mass:"(285)",row:7,col:12,state:"sólido",discovery:"1996",desc:"Nomeado em homenagem a Nicolau Copérnico. Possivelmente gás nobre nas condições normais."},
+  {n:113,s:"Nh",name:"Nihônio",cat:"metal pós-transição",mass:"(286)",row:7,col:13,state:"sólido",discovery:"2004",desc:"Primeiro elemento descoberto na Ásia (Japão). Nh vem de Nihon, nome japonês do Japão."},
+  {n:114,s:"Fl",name:"Fleróvio",cat:"metal pós-transição",mass:"(289)",row:7,col:14,state:"sólido",discovery:"1998",desc:"Nomeado em homenagem ao Laboratório Flerov, Rússia. Possivelmente mais próximo de um gás nobre."},
+  {n:115,s:"Mc",name:"Moscóvio",cat:"metal pós-transição",mass:"(290)",row:7,col:15,state:"sólido",discovery:"2003",desc:"Nomeado em homenagem à região de Moscou. Sintetizado em colaboração russo-americana."},
+  {n:116,s:"Lv",name:"Livermório",cat:"metal pós-transição",mass:"(293)",row:7,col:16,state:"sólido",discovery:"2000",desc:"Nomeado em homenagem ao Livermore National Laboratory, EUA. Meia-vida de milissegundos."},
+  {n:117,s:"Ts",name:"Tenessino",cat:"halogênio",mass:"(294)",row:7,col:17,state:"sólido",discovery:"2010",desc:"Nomeado em homenagem ao estado do Tennessee, EUA. Segundo elemento mais pesado confirmado."},
+  {n:118,s:"Og",name:"Oganessônio",cat:"gás nobre",mass:"(294)",row:7,col:18,state:"sólido",discovery:"2002",desc:"Elemento mais pesado confirmado. Possivelmente sólido à temperatura ambiente, ao contrário dos outros gases nobres."},
+];
+
+const map = {};
+elements.forEach(e => map[`${e.row}-${e.col}`] = e);
+
+const grid = document.getElementById("grid");
+for (let row = 1; row <= 9; row++) {
+  for (let col = 1; col <= 18; col++) {
+    const skip = (
+      (row === 8 && col < 3) || (row === 9 && col < 3) ||
+      (row === 6 && col === 3) || (row === 7 && col === 3)
+    );
+    if (skip) { grid.appendChild(Object.assign(document.createElement("div"),{className:"gap-cell"})); continue; }
+    const el = map[`${row}-${col}`];
+    if (!el) { grid.appendChild(Object.assign(document.createElement("div"),{className:"gap-cell"})); continue; }
+    const c = CAT_COLORS[el.cat] || { bg:"#95a5a6", color:"#fff", border:"#717d7e" };
+    const div = document.createElement("div");
+    div.className = "el";
+    div.style.background = c.bg;
+    div.style.color = c.color;
+    div.style.borderColor = c.border;
+    div.innerHTML = `<span class="num">${el.n}</span><span class="sym">${el.s}</span><span class="name-el">${el.name.length>8?el.name.slice(0,7)+"…":el.name}</span>`;
+    div.title = el.name;
+    div.addEventListener("click", () => openModal(el, c));
+    grid.appendChild(div);
+  }
+}
+
+const legDiv = document.getElementById("legend");
+Object.entries(CAT_COLORS).forEach(([cat, c]) => {
+  const d = document.createElement("div");
+  d.className = "leg";
+  d.innerHTML = `<span class="leg-dot" style="background:${c.bg};border:2px solid ${c.border}"></span><span>${cat.charAt(0).toUpperCase()+cat.slice(1)}</span>`;
+  legDiv.appendChild(d);
+});
+
+const modalBg = document.getElementById("modal-bg");
+document.getElementById("modal-close").addEventListener("click", () => modalBg.classList.remove("open"));
+modalBg.addEventListener("click", e => { if(e.target===modalBg) modalBg.classList.remove("open"); });
+
+function openModal(el, c) {
+  document.getElementById("modal-symbol").textContent = el.s;
+  document.getElementById("modal-symbol").style.color = c.bg;
+  document.getElementById("modal-number").textContent = `Número atômico: ${el.n}`;
+  document.getElementById("modal-name").textContent = el.name;
+  const catEl = document.getElementById("modal-cat");
+  catEl.textContent = el.cat.charAt(0).toUpperCase()+el.cat.slice(1);
+  catEl.style.background = c.bg;
+  catEl.style.color = c.color;
+  document.getElementById("modal-table").innerHTML = `
+    <tr><td>Massa atômica</td><td><b>${el.mass} u</b></td></tr>
+    <tr><td>Estado físico</td><td><b>${el.state.charAt(0).toUpperCase()+el.state.slice(1)}</b></td></tr>
+    <tr><td>Descoberta</td><td><b>${el.discovery}</b></td></tr>
+  `;
+  document.getElementById("modal-desc").textContent = el.desc;
+  modalBg.classList.add("open");
+}
+</script>
+</body>
+</html>
